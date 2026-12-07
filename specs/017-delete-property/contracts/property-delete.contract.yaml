@@ -1,0 +1,105 @@
+version: 1
+name: property-delete
+summary: Contrato HTTP y de interfaz para eliminar físicamente una propiedad.
+
+api:
+  endpoint:
+    method: DELETE
+    path: /api/properties/{id}
+    operation_id: DeleteProperty
+    authentication: none
+    request:
+      path_parameters:
+        - name: id
+          type: string
+          format: uuid-canonico
+      body: none
+    responses:
+      no_content_204:
+        body: none
+        meaning: propiedad-eliminada
+      bad_request_400:
+        schema: ValidationProblemDetails
+        condition: id-no-es-uuid-canonico
+      not_found_404:
+        schema: ProblemDetails
+        condition: propiedad-no-existe-o-ya-fue-eliminada
+      internal_error_500:
+        schema: ProblemDetails
+        condition: error-de-persistencia-o-limpieza-del-recurso-propio
+    invariants:
+      - el-borrado-es-fisico
+      - una-solicitud-concurrente-del-mismo-id-genera-un-204-y-un-404
+      - las-otras-propiedades-no-se-modifican
+      - solo-se-borra-imagen-local-propia-y-exclusiva
+      - se-conservan-imagenes-externas-compartidas-o-ajenas
+
+frontend:
+  client:
+    name: IPropertiesApi
+    registration: Refit-con-IHttpClientFactory
+    operation:
+      method: DELETE
+      path: /api/properties/{id}
+      return: Task-sin-contenido
+  entry_points:
+    - vista: listado
+      ubicacion: tarjeta-de-propiedad
+      confirmation_required: true
+    - vista: detalle
+      ubicacion: acciones-de-propiedad
+      confirmation_required: true
+  interaction:
+    confirmation_control:
+      scope: toda-la-aplicacion
+      reusable: true
+      used_by:
+        - listado
+        - detalle
+      displays_action_specific_message: true
+      actions:
+        confirm: continuar-accion-solicitada
+        cancel: no-ejecutar-accion
+    cancel:
+      sends_request: false
+      preserves_property: true
+    in_flight:
+      duplicate_requests: blocked
+    success_from_list:
+      removes_property_from_current_view: true
+      shows_confirmation: true
+    success_from_detail:
+      navigates_to: /?propertyDeleted=true
+      shows_confirmation: true
+    not_found_from_list:
+      shows_error: true
+      refreshes_list: true
+    not_found_from_detail:
+      shows_error_in_current_detail: true
+      navigates_to_list_after_dismissal: true
+    other_http_or_network_error:
+      stays_on_current_view: true
+      shows_clear_error: true
+      shows_success: false
+  visual_constraints:
+    styles: app/frontend/src/RealtorWeb/wwwroot/app.css
+    reuse_existing_components_and_feedback_patterns: true
+    css_frameworks_new: false
+
+validation:
+  unit_tests:
+    backend:
+      project: app/backend/tests/RealtorApiTests
+    frontend:
+      project: app/frontend/test/RealtorWeb
+  manual_scenarios:
+    - success-204-with-empty-body
+    - malformed-id-400
+    - missing-or-already-deleted-id-404
+    - concurrent-delete-one-204-one-404
+    - detail-after-delete-404
+    - cancel-does-not-send-request
+    - list-success-and-not-found-refresh
+    - detail-success-and-dismissed-not-found
+    - other-error-and-network-loss-stay-on-current-view
+    - exclusive-image-removed-shared-and-external-images-preserved

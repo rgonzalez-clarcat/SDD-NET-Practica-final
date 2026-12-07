@@ -16,6 +16,13 @@ else if (response is null || response.Items.Count == 0)
 }
 else
 {
+    @if (feedbackMessage is not null)
+    {
+        <section class="state-success property-state" role="status" aria-live="polite">
+            <strong>@feedbackMessage</strong>
+        </section>
+    }
+
     <section class="page-header">
         <div>
             <h1 class="page-title">Propiedades</h1>
@@ -31,7 +38,9 @@ else
     <section class="properties-grid" aria-live="polite">
         @foreach (var property in response.Items)
         {
-            <PropertyCard property="property" />
+            <PropertyCard property="property"
+                          OnDelete="RequestDelete"
+                          IsDeleteInProgress="isDeleteInProgress" />
         }
     </section>
 
@@ -40,4 +49,12 @@ else
         <span class="pagination-summary">Pagina @response.Page de @response.TotalPages</span>
         <button class="btn btn-secondary" disabled="@(!CanGoNext)" @onclick="NextAsync">Siguiente</button>
     </section>
+
+    <ConfirmationDialog Visible="propertyPendingDeletion is not null"
+                        Title="Eliminar propiedad"
+                        Message="¿Eliminar esta propiedad del catálogo? Esta accion no se puede deshacer."
+                        ConfirmText="Eliminar"
+                        IsBusy="isDeleteInProgress"
+                        OnConfirm="ConfirmDeleteAsync"
+                        OnCancel="CancelDelete" />
 }

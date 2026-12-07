@@ -11,6 +11,9 @@ public partial class PropertyDetail : ComponentBase, IAsyncDisposable
     private PropertyDetailResponse? detail;
     private PropertyDetailStateType state = PropertyDetailStateType.Loading;
     private string? errorMessage;
+    private string? deleteErrorMessage;
+    private bool isDeleteInProgress;
+    private bool showDeleteConfirmation;
     private long requestVersion;
 
     [Parameter]
@@ -91,6 +94,73 @@ public partial class PropertyDetail : ComponentBase, IAsyncDisposable
     private Task ReloadAsync() => LoadAsync();
 
     private void BackToList() => Navigation.NavigateTo("/");
+
+    private void RequestDelete()
+    {
+        if (isDeleteInProgress)
+        {
+            return;
+        }
+
+        deleteErrorMessage = null;
+        showDeleteConfirmation = true;
+        StateHasChanged();
+    }
+
+    private void CancelDelete()
+    {
+        if (isDeleteInProgress)
+        {
+            return;
+        }
+
+        showDeleteConfirmation = false;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (isDeleteInProgress || detail is null)
+        {
+            return;
+        }
+
+        isDeleteInProgress = true;
+        deleteErrorMessage = null;
+        StateHasChanged();
+
+        try
+        {
+            await PropertiesApi.DeletePropertyAsync(detail.Id.ToString("D"));
+            showDeleteConfirmation = false;
+            Navigation.NavigateTo("/?propertyDeleted=true");
+        }
+        catch (ApiException apiException) when (apiException.StatusCode == HttpStatusCode.NotFound)
+        {
+            showDeleteConfirmation = false;
+            deleteErrorMessage = "La propiedad ya no existe o fue eliminada por otra solicitud.";
+        }
+        catch (Exception)
+        {
+            showDeleteConfirmation = false;
+            deleteErrorMessage = "No fue posible eliminar la propiedad. Intenta nuevamente.";
+        }
+        finally
+        {
+            isDeleteInProgress = false;
+            StateHasChanged();
+        }
+    }
+
+    private void DismissDeleteError()
+    {
+        if (deleteErrorMessage?.Contains("otra solicitud", StringComparison.Ordinal) == true)
+        {
+            Navigation.NavigateTo("/");
+            return;
+        }
+
+        deleteErrorMessage = null;
+    }
 
     public async ValueTask DisposeAsync()
     {

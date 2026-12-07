@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Components;
+using Refit;
+using System.Net;
 using RealtorWeb.Services.Api.Properties;
 
 namespace RealtorWeb.Features.Properties.List;
@@ -17,14 +19,25 @@ public partial class PropertyList : ComponentBase, IAsyncDisposable
     private CancellationTokenSource? cancellationTokenSource;
     private PagedPropertyListResponse? response;
     private string? errorMessage;
+    private string? feedbackMessage;
     private bool isLoading = true;
+    private bool isDeleteInProgress;
+    private PropertyListItem? propertyPendingDeletion;
     private int currentPage = 1;
     private long requestVersion;
+
+    [SupplyParameterFromQuery(Name = "propertyDeleted")]
+    public bool PropertyDeleted { get; set; }
 
     [Inject] private IPropertiesApi PropertiesApi { get; set; } = default!;
 
     protected override async Task OnInitializedAsync()
     {
+        if (PropertyDeleted)
+        {
+            feedbackMessage = "Propiedad eliminada correctamente.";
+        }
+
         await LoadPageAsync(currentPage);
     }
 
@@ -87,6 +100,64 @@ public partial class PropertyList : ComponentBase, IAsyncDisposable
     }
 
     private Task ReloadAsync() => LoadPageAsync(currentPage);
+
+    private void RequestDelete(PropertyListItem property)
+    {
+        if (isDeleteInProgress)
+        {
+            return;
+        }
+
+        propertyPendingDeletion = property;
+        feedbackMessage = null;
+        StateHasChanged();
+    }
+
+    private void CancelDelete()
+    {
+        if (isDeleteInProgress)
+        {
+            return;
+        }
+
+        propertyPendingDeletion = null;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (isDeleteInProgress || propertyPendingDeletion is null)
+        {
+            return;
+        }
+
+        var property = propertyPendingDeletion;
+        isDeleteInProgress = true;
+        StateHasChanged();
+
+        try
+        {
+            await PropertiesApi.DeletePropertyAsync(property.Id.ToString("D"));
+            propertyPendingDeletion = null;
+            feedbackMessage = "Propiedad eliminada correctamente.";
+            await LoadPageAsync(currentPage);
+        }
+        catch (ApiException apiException) when (apiException.StatusCode == HttpStatusCode.NotFound)
+        {
+            propertyPendingDeletion = null;
+            feedbackMessage = "La propiedad ya no existe o fue eliminada por otra solicitud.";
+            await LoadPageAsync(currentPage);
+        }
+        catch (Exception)
+        {
+            propertyPendingDeletion = null;
+            feedbackMessage = "No fue posible eliminar la propiedad. Intenta nuevamente.";
+        }
+        finally
+        {
+            isDeleteInProgress = false;
+            StateHasChanged();
+        }
+    }
 
     private Task NextAsync()
     {

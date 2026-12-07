@@ -40,8 +40,26 @@ else if (detail is not null)
                 <Icon Name="arrow-left" Css="icon icon-md" />
                 Volver al listado
             </button>
+            <button type="button"
+                    class="btn btn-danger"
+                    disabled="@isDeleteInProgress"
+                    @onclick="RequestDelete">
+                <Icon Name="trash-2" Css="icon icon-sm" />
+                Eliminar
+            </button>
         </div>
     </section>
+
+    @if (deleteErrorMessage is not null)
+    {
+        <section class="state-error property-state" role="alert">
+            <strong>No se pudo completar la eliminacion</strong>
+            <p>@deleteErrorMessage</p>
+            <div class="property-state-actions">
+                <button type="button" class="btn btn-secondary" @onclick="DismissDeleteError">Cerrar</button>
+            </div>
+        </section>
+    }
 
     <article class="card property-detail">
         <div class="property-detail-media">
@@ -82,4 +100,12 @@ else if (detail is not null)
             </dl>
         </div>
     </article>
+
+    <ConfirmationDialog Visible="showDeleteConfirmation"
+                        Title="Eliminar propiedad"
+                        Message="¿Eliminar esta propiedad del catálogo? Esta accion no se puede deshacer."
+                        ConfirmText="Eliminar"
+                        IsBusy="isDeleteInProgress"
+                        OnConfirm="ConfirmDeleteAsync"
+                        OnCancel="CancelDelete" />
 }
